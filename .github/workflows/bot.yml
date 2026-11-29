@@ -105,6 +105,9 @@ jobs:
       QUICK_SETUP_ENABLED: ${{ secrets.QUICK_SETUP_ENABLED || 'true' }}
       # Эксперимент с 2026-11-29: просмотры основного аккаунта упали с ~1 просмотра на пост; снижаем частоту (было 8 / 6 / 4 в сутки).
       SQUARE_MAX_POSTS_PER_DAY: ${{ secrets.SQUARE_MAX_POSTS_PER_DAY || '4' }}
+      # По Creator Dashboard (29.11): посты 06-10 UTC получают 54-78 просмотров, вечерние (14-21 UTC) - 0-6. Окно сужено до утренних часов.
+      SQUARE_ACTIVE_HOUR_START_UTC: ${{ secrets.SQUARE_ACTIVE_HOUR_START_UTC || '5' }}
+      SQUARE_ACTIVE_HOUR_END_UTC: ${{ secrets.SQUARE_ACTIVE_HOUR_END_UTC || '11' }}
       QUICK_SETUP_MAX_PER_DAY: ${{ secrets.QUICK_SETUP_MAX_PER_DAY || '2' }}
       VOLUME_ALERT_ENABLED: ${{ secrets.VOLUME_ALERT_ENABLED || 'false' }}
       INDEX_SIGNALS_ENABLED: ${{ secrets.INDEX_SIGNALS_ENABLED || 'false' }}
