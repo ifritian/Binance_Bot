@@ -66,6 +66,17 @@ def hook(ticker: str, pct: float, rsi: float | None, vol_x: float | None, rng) -
     return line
 
 
+def question(ticker: str, side: str, rng) -> str:
+    """Вопрос в конце поста: комментарии - один из главных сигналов охвата в Square. Примерно в половине постов, формулировки меняются."""
+    if rng.random() >= 0.5:
+        return ""
+    opposite = "short" if side == "long" else "long"
+    return rng.choice([f"Would you take this {side}, or wait? Tell me why 👇",
+                       f"${ticker}: continuation or fade? Your read below.",
+                       f"{side.capitalize()}, {opposite}, or skip? One word is enough 👇",
+                       "Where would you put the stop instead? 👇"])
+
+
 def build_text(setup: dict, rsi: float | None = None, vol_x: float | None = None, rng=None) -> str:
     rng = rng or random
     t = setup["ticker"]
@@ -73,11 +84,13 @@ def build_text(setup: dict, rsi: float | None = None, vol_x: float | None = None
     risk, rr = setup["dist_pct"], setup.get("rr", 1.0)
     tp_sign, st_sign = ("+", "-") if setup["side"] == "long" else ("-", "+")
     side = "Long" if setup["side"] == "long" else "Short"
+    q = question(t, setup["side"], rng)
     return "\n".join([
         hook(t, setup["pct24"], rsi, vol_x, rng), "",
         f"{side} entry: {px(setup['entry'])}",
         f"Stop-loss: {px(setup['stop'])} ({st_sign}{risk:.1f}%)",
         f"Take-profit: {px(setup['target'])} ({tp_sign}{risk * rr:.1f}%)",
+        *(["", q] if q else []),
         "", "Not financial advice.", "", f"${t} #{t} #Crypto"])
 
 
