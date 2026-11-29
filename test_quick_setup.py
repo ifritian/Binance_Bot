@@ -21,7 +21,7 @@ def test_text_is_short_and_complete():
     for i in range(20):
         t = qs.build_text(s, 15.0, 6.0, rng=random.Random(i))
         lines = t.split("\n")
-        assert len(lines) <= 10 and "entry:" in t and "Stop-loss:" in t and "Take-profit:" in t
+        assert len(lines) <= 12 and "entry:" in t and "Stop-loss:" in t and "Take-profit:" in t
         assert lines[0][0] in "🚨🔴" and "Not financial advice." in t and lines[-1] == "$PEPE #PEPE #Crypto" and "http" not in t
     assert "Volume is" not in qs.build_text(s, None, 1.2, rng=random.Random(1))
 
@@ -62,3 +62,16 @@ def test_try_publish_quick_setup_end_to_end(monkeypatch, tmp_path):
     main.try_publish_quick_setup()
     assert posted["fmt"] == "quick_setup" and "Stop-loss:" in posted["text"] and registered
     assert "PEPE" in store["quick_setup_state"]["coins"]
+
+
+def test_question_in_about_half_of_posts_and_keeps_structure():
+    s = qs.build("PEPE", 150.0, 7.0, _bars(), 60.0)
+    with_q = 0
+    for i in range(200):
+        t = qs.build_text(s, 60.0, 3.0, rng=random.Random(i))
+        lines = t.split("\n")
+        assert lines[2].startswith("Long entry:") and lines[3].startswith("Stop-loss:") and lines[4].startswith("Take-profit:")
+        assert lines[-3] == "Not financial advice." or "Not financial advice." in lines
+        if any(("👇" in ln or "below" in ln) for ln in lines[5:-3]):
+            with_q += 1
+    assert 60 <= with_q <= 140
