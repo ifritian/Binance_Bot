@@ -251,6 +251,9 @@ SQUARE_FOLLOW_LINE_PROBABILITY = float(os.environ.get("SQUARE_FOLLOW_LINE_PROBAB
 # "Горячая монета" (market_digest.pick_hot_mover): пост при сильном движении.
 HOT_MOVER_ENABLED = (os.environ.get("HOT_MOVER_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 HOT_MOVER_MAX_PER_DAY = int(os.environ.get("HOT_MOVER_MAX_PER_DAY") or "4")
+# Карточка-разбор ("Market story") монеты с самым аномальным объёмом: заменяет обычный горячий пост, когда есть подходящая монета.
+STORY_CARD_ENABLED = (os.environ.get("STORY_CARD_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
+STORY_CARD_PROBE_MINUTES = float(os.environ.get("STORY_CARD_PROBE_MINUTES") or "30")
 # Порог движения за 24ч для "горячей монеты" и сетапа (вход/стоп/цель).
 HOT_MOVER_MIN_PCT = float(os.environ.get("HOT_MOVER_MIN_PCT") or "6")
 # "Быстрое" движение: |изменение за ~час| >= этого порога -> пост, даже если за сутки ещё меньше HOT_MOVER_MIN_PCT.
