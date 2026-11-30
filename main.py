@@ -15,6 +15,7 @@ main.py - точка входа.
 каждом тике; для opinion/article новый контент генерируется "с нуля"
 в момент публикации, без отдельной очереди.
 """
+import story_card
 import theme
 import peer
 import base64
@@ -1074,6 +1075,43 @@ def try_publish_mover_result() -> None:
     queue_manager.set_last_post_time("square_global")
 
 
+def _try_story_card(rows: list, log: dict, now: float) -> bool:
+    """Карточка-разбор монеты с самым аномальным объёмом вместо обычного "горячего" поста. True - пост вышел (или сбой публикации
+    обработан) и обычный путь не нужен. Проверка кандидатов не чаще раза в STORY_CARD_PROBE_MINUTES (лишние запросы свечей)."""
+    if not config.STORY_CARD_ENABLED or config.SQUARE_TEMPLATE_LANG != "en":
+        return False
+    if now - (queue_manager._get("story_card_probe") or 0) < config.STORY_CARD_PROBE_MINUTES * 60:
+        return False
+    queue_manager._set("story_card_probe", now)
+    recent = " ".join(p.get("head", "") for p in (queue_manager._get("square_post_log") or []) if now - p.get("ts", 0) < 24 * 3600)
+    recent += " " + peer.recent_heads(24)
+    btc = next((float(r["priceChangePercent"]) for r in rows if r.get("symbol") == "BTCUSDT"), None)
+    story = None
+    for ticker, row in story_card.shortlist(rows, recent, log, now):
+        story = story_card.analyze(ticker, row, mover_setups.fetch_klines(ticker, "1h", 120), mover_setups.fetch_klines(ticker, "1d", 46), btc)
+        if story:
+            break
+    if story is None:
+        return False
+    try:
+        (config.BASE_DIR / "charts").mkdir(exist_ok=True)
+        chart = story_card.render(story, config.BASE_DIR / "charts" / f"{story['ticker']}_story.png")
+        result = _post("story_card", story_card.build_text(story), image_paths=[chart])
+    except binance_publisher.PublishError as e:
+        logger.error("Ошибка публикации 'Market story': %s", e)
+        _record_publish_error("story_card", e)
+        queue_manager.set_retry_backoff("hot_mover", 1)
+        return True
+    except Exception:
+        logger.exception("Market story: сбой построения карточки, публикую обычный пост")
+        return False
+    logger.info("Опубликовано (Market story %s %+.1f%%, объём %.1fx): %s", story["ticker"], story["pct"], story["vol_x"], result)
+    log[story["ticker"]] = now
+    queue_manager._set("hot_mover_log", log)
+    queue_manager.set_last_post_time("square_global")
+    return True
+
+
 def try_publish_hot_mover() -> None:
     """Событийный пост (Square): монета из белого списка резко двинулась - за сутки ИЛИ за
     последний ~час (быстрый детектор: снимки цен каждый тик). Не чаще HOT_MOVER_MAX_PER_DAY в
@@ -1094,6 +1132,8 @@ def try_publish_hot_mover() -> None:
         return
     log = {t: ts for t, ts in (queue_manager._get("hot_mover_log") or {}).items() if now - ts < 86400}
     if len(log) >= config.HOT_MOVER_MAX_PER_DAY:
+        return
+    if _try_story_card(rows, log, now):
         return
     ev = market_digest.pick_hot_event(rows, recent=log, now_ts=now, min_pct=config.HOT_MOVER_MIN_PCT,
                                       fast=fast, fast_pct=config.HOT_FAST_PCT)
