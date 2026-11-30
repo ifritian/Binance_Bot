@@ -803,9 +803,18 @@ def _square_slot_available(spacing_minutes: float | None = None, check_cap: bool
         return True
     now = time.time()
     log = queue_manager._get("square_post_log") or []
-    if sum(1 for p in log if now - p.get("ts", 0) < 24 * 3600 and p.get("fmt") not in NON_POST_FORMATS) >= config.SQUARE_MAX_POSTS_PER_DAY:
+    if _posts_counted_today(log, now) >= config.SQUARE_MAX_POSTS_PER_DAY:
         return False
     return True
+
+
+def _posts_counted_today(log: list, now: float) -> int:
+    """Посты текущих суток UTC внутри активного окна. Скользящие 24 часа не годятся: при утреннем окне вчерашние утренние посты
+    и ночные срочные новости (вне окна) съедали сегодняшние слоты, и бот молчал всё окно (30.11: два поста из четырёх)."""
+    day_start = now - now % 86400
+    start, end = config.SQUARE_ACTIVE_HOUR_START_UTC, config.SQUARE_ACTIVE_HOUR_END_UTC
+    return sum(1 for p in log if p.get("ts", 0) >= day_start and p.get("fmt") not in NON_POST_FORMATS
+               and start <= time.gmtime(p.get("ts", 0)).tm_hour < end)
 
 
 def _record_publish_error(fmt: str, error) -> None:
