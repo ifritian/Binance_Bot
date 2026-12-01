@@ -99,3 +99,19 @@ def test_hot_mover_uses_story_card(monkeypatch, tmp_path):
     log = {}
     ok = main._try_story_card([row, {"symbol": "BTCUSDT", "priceChangePercent": "-1.0", "quoteVolume": "1e10"}], log, 5_000_000.0)
     assert ok and posts and posts[0][0] == "story_card" and "DEMO" in log and posts[0][2]["image_paths"]
+
+
+def test_plain_chart_style_has_no_handwriting_and_uses_green_red(monkeypatch, tmp_path):
+    import chart_generator as cg
+    monkeypatch.setattr(config, "CHART_STYLE", "plain")
+    monkeypatch.setattr(cg, "_CHARTS_DIR", tmp_path)
+    called = []
+    import hand_draw
+    monkeypatch.setattr(hand_draw, "annotate_setup", lambda *a, **k: called.append(1))
+    assert cg._up_color() == "#2EBD85" and cg._down_color() == "#E5484D"
+    cs = [{"open_time": 1_700_000_000_000 + i * 3600_000, "open": 5.0 + i * 0.01, "high": 5.2 + i * 0.01, "low": 4.9 + i * 0.01,
+           "close": 5.05 + i * 0.01, "volume": 1000.0} for i in range(40)]
+    assert cg.generate_trade_chart("DEMO", cs, entry=5.4, stop=5.2, target=5.8, title="t", suffix="_x", tf_label="1h", sketch_side="long")
+    assert not called
+    monkeypatch.setattr(config, "CHART_STYLE", "")
+    assert cg._up_color() == cg._UP_COLOR

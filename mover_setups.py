@@ -185,11 +185,14 @@ def advance(now_ts: float | None = None, fetch=None) -> None:
     queue_manager._set(STATE_KEY, st)
 
 
+RESULT_FRESH_H = 36
+
+
 def pending_result():
-    """Закрытая идея, по которой ещё не было поста об итоге (свежее 12ч)."""
+    """Закрытая идея, по которой ещё не было поста об итоге (свежее 36ч: окно публикаций может быть открыто лишь часть суток)."""
     now = time.time()
     for c in _state()["closed"]:
-        if not c.get("posted_result") and not c.get("shadow") and now - c.get("closed_t", 0) < 12 * 3600:
+        if not c.get("posted_result") and not c.get("shadow") and now - c.get("closed_t", 0) < RESULT_FRESH_H * 3600:
             return c
     return None
 

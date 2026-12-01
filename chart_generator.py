@@ -39,6 +39,20 @@ _NEG_COLOR = "#F6465D"
 _BG_COLOR = "#0B0E11"
 _ALERT_DOWN_COLOR = "#E5384F"   # насыщенный малиново-красный для "горячих" графиков: хорошо сочетается с золотом
 _DOWN_OVERRIDE: list = []
+# Спокойный стиль графиков идей ("plain", CHART_STYLE): привычные зелёный/красный свечи, без рукописных пометок и ярких акцентов.
+_PLAIN_UP, _PLAIN_DOWN = "#2EBD85", "#E5484D"
+
+
+def _plain() -> bool:
+    return config.CHART_STYLE == "plain"
+
+
+def _up_color() -> str:
+    return _PLAIN_UP if _plain() else _UP_COLOR
+
+
+def _down_color() -> str:
+    return _PLAIN_DOWN if _plain() else (_DOWN_OVERRIDE[-1] if _DOWN_OVERRIDE else _DOWN_COLOR)
 _GRID_COLOR = "#1E2329"
 _AXIS_TEXT_COLOR = "#848E9C"
 _WATERMARK_COLOR = "#FFFFFF"
@@ -167,7 +181,7 @@ def _draw_candles(ax, candles: list[dict]) -> None:
 
     width = 0.6
     for i, c in enumerate(candles):
-        color = _UP_COLOR if c["close"] >= c["open"] else (_DOWN_OVERRIDE[-1] if _DOWN_OVERRIDE else _DOWN_COLOR)
+        color = _up_color() if c["close"] >= c["open"] else _down_color()
         ax.plot([i, i], [c["low"], c["high"]], color=color, linewidth=1, solid_capstyle="round")
         body_low = min(c["open"], c["close"])
         body_height = max(abs(c["close"] - c["open"]), min_body_height)
@@ -197,7 +211,7 @@ def _draw_volume(ax, candles: list[dict]) -> None:
     max_vol = max(volumes) if volumes else 1.0
 
     for i, c in enumerate(candles):
-        color = _UP_COLOR if c["close"] >= c["open"] else (_DOWN_OVERRIDE[-1] if _DOWN_OVERRIDE else _DOWN_COLOR)
+        color = _up_color() if c["close"] >= c["open"] else _down_color()
         ax.add_patch(Rectangle((i - width / 2, 0), width, c["volume"], color=color, alpha=0.55, linewidth=0))
 
     # Отступ сверху ~25% - бары "дышат", не упираются в край панели
@@ -705,7 +719,7 @@ def _trade_chart_impl(ticker, candles, entry, stop, level, exit_price, title, en
         out_path = _CHARTS_DIR / f"{ticker}{suffix}_chart.png"
         last_close = candles[-1]["close"]
         closed_trade = exit_price is not None
-        result_color = _UP_COLOR if (not closed_trade or exit_price >= entry) else _NEG_COLOR
+        result_color = _up_color() if (not closed_trade or exit_price >= entry) else (_PLAIN_DOWN if _plain() else _NEG_COLOR)
 
         fig = plt.figure(figsize=(8, 5), dpi=150)
         fig.patch.set_facecolor(_BG_COLOR)
@@ -732,9 +746,9 @@ def _trade_chart_impl(ticker, candles, entry, stop, level, exit_price, title, en
         for lv_price, lv_label, lv_color in (extra_levels or []):
             tag(lv_price, f"{lv_label} {_format_price(lv_price)}", lv_color)
         if stop:
-            tag(stop, f"Stop {_format_price(stop)}", _NEG_COLOR)
+            tag(stop, f"Stop {_format_price(stop)}", _PLAIN_DOWN if _plain() else _NEG_COLOR)
         if target:
-            tag(target, f"Target {_format_price(target)}", _UP_COLOR)
+            tag(target, f"Target {_format_price(target)}", _up_color())
         if closed_trade:
             tag(exit_price, f"Exit {_format_price(exit_price)}", result_color)
 
@@ -774,10 +788,10 @@ def _trade_chart_impl(ticker, candles, entry, stop, level, exit_price, title, en
         _style_axis(ax_vol, show_xticks=True)
         ax_vol.set_xlim(-1, len(candles) + 1)
         ax_vol.set_yticks([])
-        if sketch_levels:
+        if sketch_levels and not _plain():
             import hand_draw
             hand_draw.annotate_levels(fig, ax, ax_vol, candles, sketch_levels, seed=ticker)
-        if sketch_side and target and stop:
+        if sketch_side and target and stop and not _plain():
             import hand_draw
             hand_draw.annotate_setup(fig, ax, ax_vol, candles, entry, stop, target, sketch_side, seed=ticker)
         pos = [int(i * (len(candles) - 1) / 4) for i in range(5)]
@@ -788,7 +802,7 @@ def _trade_chart_impl(ticker, candles, entry, stop, level, exit_price, title, en
         ])
 
         fig.text(0.04, 0.96, f"{ticker}/USDT  {tf_label}", color="white", fontsize=15, fontweight="bold", va="top")
-        fig.text(0.04, 0.915, title, color=result_color, fontsize=11, fontweight="bold", va="top")
+        fig.text(0.04, 0.915, title, color=(_AXIS_TEXT_COLOR if _plain() else result_color), fontsize=11, fontweight="bold", va="top")
         fig.savefig(out_path, facecolor=fig.get_facecolor())
         plt.close(fig)
         return out_path
