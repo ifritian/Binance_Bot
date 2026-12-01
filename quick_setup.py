@@ -42,28 +42,41 @@ def rsi_info(rsi: float | None) -> dict | None:
 
 
 def hook(ticker: str, pct: float, rsi: float | None, vol_x: float | None, rng) -> str:
-    """Короткий цепляющий заход: красная эмодзи + клише-фраза. Про объём пишем только если он реально вырос."""
+    """Нейтральный заход: что случилось с монетой за период, без призыва к действию."""
     t = ticker
-    vol = vol_x is not None and vol_x >= 2.0
+    word = "jumped" if pct > 0 else "dropped"
     if rsi is not None and rsi >= RSI_HIGH:
-        pool = [f"🚨 STOP. ${t} is overheated: RSI {rsi:.0f}, {pct:+.1f}% in 24h. Keep an eye on this coin.",
-                f"🔴 Huge surge on ${t}: {pct:+.1f}% and RSI {rsi:.0f}. Take a close look."]
+        pool = [f"🔥 Wow, what is going on with ${t}? {pct:+.1f}% in 24h, hourly RSI at {rsi:.0f}.",
+                f"👀 ${t} just spiked {pct:+.1f}% in 24h and RSI is {rsi:.0f}. What happened here?"]
     elif rsi is not None and rsi <= RSI_LOW:
-        pool = [f"🚨 STOP. ${t} is crushed: RSI {rsi:.0f}, {pct:+.1f}% in 24h. Keep an eye on this coin.",
-                f"🔴 Sharp sell-off on ${t}: {pct:+.1f}% and RSI {rsi:.0f}. Take a close look."]
-    elif pct > 0:
-        pool = [f"🚨 ${t} just jumped {pct:+.1f}% in 24h. Keep an eye on this coin.",
-                f"🔴 STOP. ${t} is ripping: {pct:+.1f}% on the day. Take a close look."]
+        pool = [f"😳 Wow, what is going on with ${t}? {pct:+.1f}% in 24h, hourly RSI down to {rsi:.0f}.",
+                f"👀 ${t} just sold off {pct:+.1f}% in 24h and RSI is {rsi:.0f}. What happened here?"]
     else:
-        pool = [f"🚨 ${t} just dropped {pct:+.1f}% in 24h. Keep an eye on this coin.",
-                f"🔴 STOP. ${t} is sliding hard: {pct:+.1f}% on the day. Take a close look."]
-    if config.PROFILE == "b":      # второй аккаунт: другая подача, тот же смысл
-        pool = [p.replace("🚨 STOP. ", "💜 Heads up: ").replace("🔴 STOP. ", "💜 Heads up: ").replace("🚨", "💜").replace("🔴", "💜")
-                .replace("Keep an eye on this coin.", "Worth a look.").replace("Take a close look.", "Worth a look.") for p in pool]
+        pool = [f"👀 Wow, what is going on with ${t}? {pct:+.1f}% in 24h.",
+                f"🔥 ${t} just {word} {pct:+.1f}% in 24h. What is happening with this coin?"]
+    if config.PROFILE == "b":
+        pool = [p.replace("🔥", "💜").replace("😳", "💜").replace("👀", "💜") for p in pool]
     line = rng.choice(pool)
-    if vol:
-        line += f" Volume is {vol_x:.0f}x normal."
+    if vol_x is not None and vol_x >= 2.0:
+        line += f" Volume is {vol_x:.0f}x its usual level."
     return line
+
+
+def analysis(setup: dict, rsi: float | None, vol_x: float | None) -> str:
+    """Короткий нейтральный разбор по имеющимся данным."""
+    up = setup["pct24"] > 0
+    parts = []
+    if vol_x is not None and vol_x >= 2.0:
+        parts.append("the move comes with a real volume surge, so it is not just thin-book noise")
+    elif vol_x is not None and vol_x < 1.2:
+        parts.append("volume is not confirming the move, which often means it fades")
+    if rsi is not None and rsi >= RSI_HIGH:
+        parts.append("hourly RSI is overheated, so pullbacks are common after moves like this")
+    elif rsi is not None and rsi <= RSI_LOW:
+        parts.append("hourly RSI is deeply oversold, so relief bounces are common, though a falling coin can keep falling")
+    if not parts:
+        parts.append("a sharp one-day {} often continues briefly and then retraces; either path is possible".format("rally" if up else "drop"))
+    return "My read: " + "; ".join(parts) + "."
 
 
 def question(ticker: str, side: str, rng) -> str:
@@ -71,9 +84,9 @@ def question(ticker: str, side: str, rng) -> str:
     if rng.random() >= 0.5:
         return ""
     opposite = "short" if side == "long" else "long"
-    return rng.choice([f"Would you take this {side}, or wait? Tell me why 👇",
-                       f"${ticker}: continuation or fade? Your read below.",
-                       f"{side.capitalize()}, {opposite}, or skip? One word is enough 👇",
+    return rng.choice([f"${ticker}: continuation or reversal? Your read below 👇",
+                       f"What do you think is behind this move in ${ticker}? 👇",
+                       f"Is this {side} scenario too optimistic? Tell me why 👇",
                        "Where would you put the stop instead? 👇"])
 
 
@@ -87,11 +100,13 @@ def build_text(setup: dict, rsi: float | None = None, vol_x: float | None = None
     q = question(t, setup["side"], rng)
     return "\n".join([
         hook(t, setup["pct24"], rsi, vol_x, rng), "",
-        f"{side} entry: {px(setup['entry'])}",
+        analysis(setup, rsi, vol_x), "",
+        f"Levels to watch ({side.lower()} scenario):",
+        f"Entry: {px(setup['entry'])}",
         f"Stop-loss: {px(setup['stop'])} ({st_sign}{risk:.1f}%)",
         f"Take-profit: {px(setup['target'])} ({tp_sign}{risk * rr:.1f}%)",
         *(["", q] if q else []),
-        "", "Not financial advice.", "", f"${t} #{t} #Crypto"])
+        "", "Not financial advice. Just showing what happened and my analysis.", "", f"${t} #{t} #Crypto"])
 
 
 def chart_title(setup: dict, rsi: float | None, vol_x: float | None = None) -> str:
