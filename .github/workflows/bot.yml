@@ -109,6 +109,8 @@ jobs:
       SQUARE_ACTIVE_HOUR_START_UTC: ${{ secrets.SQUARE_ACTIVE_HOUR_START_UTC || '5' }}
       SQUARE_ACTIVE_HOUR_END_UTC: ${{ secrets.SQUARE_ACTIVE_HOUR_END_UTC || '11' }}
       QUICK_SETUP_MAX_PER_DAY: ${{ secrets.QUICK_SETUP_MAX_PER_DAY || '2' }}
+      # Спокойный вид графиков идей на основном аккаунте (без рукописных пометок, зелёный/красный): прежний вид выглядел "игровым".
+      CHART_STYLE: ${{ secrets.CHART_STYLE || 'plain' }}
       VOLUME_ALERT_ENABLED: ${{ secrets.VOLUME_ALERT_ENABLED || 'false' }}
       INDEX_SIGNALS_ENABLED: ${{ secrets.INDEX_SIGNALS_ENABLED || 'false' }}
       WIN_CELEBRATIONS_ENABLED: ${{ secrets.WIN_CELEBRATIONS_ENABLED || 'false' }}

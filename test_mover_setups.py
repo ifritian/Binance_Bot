@@ -90,3 +90,15 @@ def test_shadow_variants_tracked_but_not_posted(monkeypatch):
     assert ms.stats()["closed"] == 1 and ms.pending_result()["variant"] == "m2.0/1.0/12h"
     v = ms.variant_stats()
     assert len(v) == 1 + len(sh) and v["m2.0/1.0/12h"]["live"] and not v["m1.5/1.5/24h"]["live"]
+
+
+def test_pending_result_lives_36h_for_morning_window(monkeypatch):
+    import time as _t
+    import mover_setups as ms
+    now = _t.time()
+    st = {"open": [], "closed": [{"ticker": "AAA", "closed_t": now - 30 * 3600, "net": 1.0, "outcome": "target"},
+                                  {"ticker": "OLD", "closed_t": now - 40 * 3600, "net": -1.0, "outcome": "stop"}]}
+    monkeypatch.setattr(ms, "_state", lambda: st)
+    assert ms.pending_result()["ticker"] == "AAA"
+    st["closed"].pop(0)
+    assert ms.pending_result() is None

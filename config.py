@@ -252,6 +252,8 @@ SQUARE_FOLLOW_LINE_PROBABILITY = float(os.environ.get("SQUARE_FOLLOW_LINE_PROBAB
 HOT_MOVER_ENABLED = (os.environ.get("HOT_MOVER_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 HOT_MOVER_MAX_PER_DAY = int(os.environ.get("HOT_MOVER_MAX_PER_DAY") or "4")
 # Карточка-разбор ("Market story") монеты с самым аномальным объёмом: заменяет обычный горячий пост, когда есть подходящая монета.
+# Стиль графиков идей: "" - прежний (золото/красный, рукописные пометки), "plain" - спокойный (зелёный/красный, без пометок).
+CHART_STYLE = (os.environ.get("CHART_STYLE") or "").strip().lower()
 STORY_CARD_ENABLED = (os.environ.get("STORY_CARD_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 STORY_CARD_PROBE_MINUTES = float(os.environ.get("STORY_CARD_PROBE_MINUTES") or "30")
 # Порог движения за 24ч для "горячей монеты" и сетапа (вход/стоп/цель).

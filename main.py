@@ -1057,6 +1057,9 @@ def _mover_result_chart(c: dict):
         return None
 
 
+MOVER_RESULT_MAX_PER_DAY = 3
+
+
 def try_publish_mover_result() -> None:
     """Итог закрытой идеи (цель / стоп / 24ч) - публикуем и прибыльные, и убыточные.
     Заодно продвигаем открытые идеи."""
@@ -1068,7 +1071,13 @@ def try_publish_mover_result() -> None:
         logger.exception("Сетапы: ошибка проверки открытых идей")
         return
     c = mover_setups.pending_result()
-    if c is None or not queue_manager.should_retry_now("mover_result") or not _square_slot_available():
+    if c is None or not queue_manager.should_retry_now("mover_result"):
+        return
+    today = time.time() - time.time() % 86400
+    if sum(1 for p in (queue_manager._get("square_post_log") or []) if p.get("fmt") == "mover_result" and p.get("ts", 0) >= today) >= MOVER_RESULT_MAX_PER_DAY:
+        return
+    # Итоги (и плюсовые, и минусовые) - основа доверия: не конкурируют с общим дневным лимитом, но окно и пауза между постами действуют.
+    if not _square_slot_available(check_cap=False):
         return
     text = mover_setups.build_result_text(c)
     chart = _mover_result_chart(c)
