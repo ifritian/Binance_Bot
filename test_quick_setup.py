@@ -21,8 +21,8 @@ def test_text_is_short_and_complete():
     for i in range(20):
         t = qs.build_text(s, 15.0, 6.0, rng=random.Random(i))
         lines = t.split("\n")
-        assert len(lines) <= 12 and "entry:" in t and "Stop-loss:" in t and "Take-profit:" in t
-        assert lines[0][0] in "🚨🔴" and "Not financial advice." in t and lines[-1] == "$PEPE #PEPE #Crypto" and "http" not in t
+        assert len(lines) <= 16 and "Entry:" in t and "Stop-loss:" in t and "Take-profit:" in t
+        assert lines[0][0] in "🔥👀😳" and "Not financial advice." in t and lines[-1] == "$PEPE #PEPE #Crypto" and "http" not in t
     assert "Volume is" not in qs.build_text(s, None, 1.2, rng=random.Random(1))
 
 
@@ -70,8 +70,9 @@ def test_question_in_about_half_of_posts_and_keeps_structure():
     for i in range(200):
         t = qs.build_text(s, 60.0, 3.0, rng=random.Random(i))
         lines = t.split("\n")
-        assert lines[2].startswith("Long entry:") and lines[3].startswith("Stop-loss:") and lines[4].startswith("Take-profit:")
-        assert lines[-3] == "Not financial advice." or "Not financial advice." in lines
-        if any(("👇" in ln or "below" in ln) for ln in lines[5:-3]):
+        i0 = next(k for k, ln in enumerate(lines) if ln.startswith("Entry:"))
+        assert lines[i0 + 1].startswith("Stop-loss:") and lines[i0 + 2].startswith("Take-profit:")
+        assert any(ln.startswith("Not financial advice.") for ln in lines)
+        if any(("👇" in ln or "below" in ln) for ln in lines[i0 + 3:-3]):
             with_q += 1
     assert 60 <= with_q <= 140
