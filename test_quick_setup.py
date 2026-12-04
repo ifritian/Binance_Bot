@@ -76,3 +76,12 @@ def test_question_in_about_half_of_posts_and_keeps_structure():
         if any(("👇" in ln or "below" in ln) for ln in lines[i0 + 3:-3]):
             with_q += 1
     assert 60 <= with_q <= 140
+
+
+def test_profile_b_has_distinct_wording(monkeypatch):
+    import config
+    monkeypatch.setattr(config, "PROFILE", "b")
+    s = qs.build("PEPE", 150.0, 7.0, _bars(), 60.0)
+    t = qs.build_text(s, 60.0, 3.0, rng=random.Random(2))
+    assert "Scenario map" in t and "Invalidation:" in t and "Risk/reward: 1:" in t and "#CryptoTrading" in t
+    assert "Not financial advice" in t and "Keep an eye" not in t

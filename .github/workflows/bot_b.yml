@@ -22,6 +22,7 @@ jobs:
       BINANCE_SQUARE_API_KEY: ${{ secrets.BINANCE_SQUARE_API_KEY_B }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       SQUARE_MAX_POSTS_PER_DAY: "6"
+      CHART_STYLE: plain
       QUICK_SETUP_ENABLED: "true"
       MOVER_SETUPS_ENABLED: "true"
       VOLUME_ALERT_ENABLED: "false"

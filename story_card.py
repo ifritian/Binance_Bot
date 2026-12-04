@@ -10,6 +10,7 @@ from pathlib import Path
 import matplotlib
 from PIL import Image, ImageDraw, ImageFont
 
+import config
 import mover_setups as ms
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,12 @@ W, H = 1600, 840
 SS = 2                  # суперсэмплинг для гладких линий
 BG, PANEL, TILE, GRID = (11, 14, 17), (18, 23, 29), (30, 35, 41), (38, 44, 52)
 GOLD, GOLD2, RED, WHITE, MUTED = (240, 185, 11), (252, 213, 53), (246, 70, 93), (234, 236, 239), (132, 142, 156)
+GREEN = (46, 189, 133)
+
+
+def _up():
+    """Цвет роста: в спокойном стиле (CHART_STYLE=plain) - зелёный, иначе золото."""
+    return GREEN if config.CHART_STYLE == "plain" else GOLD
 BLUEGREY = (138, 160, 196)
 _FONT_DIR = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
 
@@ -209,7 +216,7 @@ def render(a: dict, out_path) -> Path:
     d = ImageDraw.Draw(img)
     S = SS
     down = a["down"]
-    accent = RED if down else GOLD
+    accent = RED if down else _up()
 
     # левая панель
     px0, px1 = 36, 640
@@ -271,7 +278,7 @@ def render(a: dict, out_path) -> Path:
     for i, b in enumerate(bars):
         x = L + step * (i + 0.5)
         up = b[4] >= b[1]
-        col = GOLD if up else RED
+        col = _up() if up else RED
         yo, yc = _scale(b[1], lo, hi, top, bot), _scale(b[4], lo, hi, top, bot)
         d.line([(x * S, _scale(b[2], lo, hi, top, bot) * S), (x * S, _scale(b[3], lo, hi, top, bot) * S)], fill=col, width=2 * S)
         bw = max(step * 0.62, 3)
