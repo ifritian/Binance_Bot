@@ -100,6 +100,11 @@ def build_text(setup: dict, rsi: float | None = None, vol_x: float | None = None
     tp_sign, st_sign = ("+", "-") if setup["side"] == "long" else ("-", "+")
     side = "Long" if setup["side"] == "long" else "Short"
     q = question(t, setup["side"], rng)
+    if config.PROFILE == "b" and rng.random() < 0.5:      # короткий формат: три строки
+        return "\n".join([
+            hook(t, setup["pct24"], rsi, vol_x, rng),
+            f"{side}: entry {px(setup['entry'])} | stop {px(setup['stop'])} | target {px(setup['target'])}",
+            "Not financial advice. Just what the chart shows.", "", f"${t} #{t} #CryptoTrading"])
     if config.PROFILE == "b":      # второй аккаунт: другие подписи, строка риск/прибыль, другие теги
         return "\n".join([
             hook(t, setup["pct24"], rsi, vol_x, rng), "",

@@ -82,6 +82,8 @@ def test_profile_b_has_distinct_wording(monkeypatch):
     import config
     monkeypatch.setattr(config, "PROFILE", "b")
     s = qs.build("PEPE", 150.0, 7.0, _bars(), 60.0)
-    t = qs.build_text(s, 60.0, 3.0, rng=random.Random(2))
+    texts = [qs.build_text(s, 60.0, 3.0, rng=random.Random(i)) for i in range(40)]
+    assert any(len(x.split("\n")) <= 6 and "entry" in x and "stop" in x for x in texts)
+    t = next(x for x in texts if "Scenario map" in x)
     assert "Scenario map" in t and "Invalidation:" in t and "Risk/reward: 1:" in t and "#CryptoTrading" in t
     assert "Not financial advice" in t and "Keep an eye" not in t

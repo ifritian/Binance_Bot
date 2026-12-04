@@ -21,8 +21,10 @@ jobs:
       PROJECT_NAME: MissTreasury
       BINANCE_SQUARE_API_KEY: ${{ secrets.BINANCE_SQUARE_API_KEY_B }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      SQUARE_MAX_POSTS_PER_DAY: "6"
+      SQUARE_MAX_POSTS_PER_DAY: "5"
       CHART_STYLE: plain
+      SQUARE_ACTIVE_HOUR_START_UTC: "11"
+      SQUARE_ACTIVE_HOUR_END_UTC: "18"
       QUICK_SETUP_ENABLED: "true"
       MOVER_SETUPS_ENABLED: "true"
       VOLUME_ALERT_ENABLED: "false"
