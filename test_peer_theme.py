@@ -83,3 +83,16 @@ def test_post_skips_coin_already_posted_by_main(tmp_path, monkeypatch):
     assert main._post("quick_setup", "$NEAR long entry")["status"] == "duplicate_skipped"
     assert not called
     assert main._post("quick_setup", "$UNI long entry")["status"] == "ok"
+
+
+def test_theme_forest_makes_dark_green_and_burgundy(monkeypatch):
+    monkeypatch.setattr(config, "THEME", "forest")
+    img = Image.new("RGB", (3, 1))
+    img.putpixel((0, 0), (46, 189, 133))
+    img.putpixel((1, 0), (229, 72, 77))
+    img.putpixel((2, 0), (11, 14, 17))
+    out = theme.apply(img)
+    g, r, bg = out.getpixel((0, 0)), out.getpixel((1, 0)), out.getpixel((2, 0))
+    assert g[1] > g[0] and g[1] > g[2] and max(g) < 150
+    assert r[0] > r[1] + 40 and r[2] > r[1] and max(r) < 190
+    assert bg == (11, 14, 17)

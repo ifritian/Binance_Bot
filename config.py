@@ -460,7 +460,7 @@ ARTICLE_JITTER_HOURS = float(os.environ.get("ARTICLE_JITTER_HOURS", "12"))
 PROFILE = (os.environ.get("BOT_PROFILE") or "").strip().lower()
 DB_PATH = BASE_DIR / ("bot_state_b.db" if PROFILE == "b" else "bot_state.db")
 PEER_DB_PATH = BASE_DIR / ("bot_state.db" if PROFILE == "b" else "bot_state_b.db")
-THEME = (os.environ.get("BOT_THEME") or ("violet" if PROFILE == "b" else "")).strip().lower()
+THEME = (os.environ.get("BOT_THEME") or ("forest" if PROFILE == "b" else "")).strip().lower()
 PEER_SPACING_MINUTES = float(os.environ.get("PEER_SPACING_MINUTES") or 25)      # пауза между постами двух аккаунтов
 LOG_PATH = BASE_DIR / "bot.log"
 

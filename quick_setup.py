@@ -55,7 +55,9 @@ def hook(ticker: str, pct: float, rsi: float | None, vol_x: float | None, rng) -
         pool = [f"👀 Wow, what is going on with ${t}? {pct:+.1f}% in 24h.",
                 f"🔥 ${t} just {word} {pct:+.1f}% in 24h. What is happening with this coin?"]
     if config.PROFILE == "b":
-        pool = [p.replace("🔥", "💜").replace("😳", "💜").replace("👀", "💜") for p in pool]
+        e = "📈" if pct > 0 else "📉"
+        pool = [f"{e} Unusual move on ${t}: {pct:+.1f}% in 24h" + (f", hourly RSI {rsi:.0f}" if rsi is not None and (rsi >= RSI_HIGH or rsi <= RSI_LOW) else "") + ".",
+                f"{e} ${t} is making noise: {pct:+.1f}% over the last 24h. Here is what the chart says."]
     line = rng.choice(pool)
     if vol_x is not None and vol_x >= 2.0:
         line += f" Volume is {vol_x:.0f}x its usual level."
@@ -98,6 +100,17 @@ def build_text(setup: dict, rsi: float | None = None, vol_x: float | None = None
     tp_sign, st_sign = ("+", "-") if setup["side"] == "long" else ("-", "+")
     side = "Long" if setup["side"] == "long" else "Short"
     q = question(t, setup["side"], rng)
+    if config.PROFILE == "b":      # второй аккаунт: другие подписи, строка риск/прибыль, другие теги
+        return "\n".join([
+            hook(t, setup["pct24"], rsi, vol_x, rng), "",
+            analysis(setup, rsi, vol_x), "",
+            f"Scenario map ({side.lower()}):",
+            f"Entry zone: {px(setup['entry'])}",
+            f"Invalidation: {px(setup['stop'])} ({st_sign}{risk:.1f}%)",
+            f"Target: {px(setup['target'])} ({tp_sign}{risk * rr:.1f}%)",
+            f"Risk/reward: 1:{rr:g}",
+            *(["", q] if q else []),
+            "", "Not financial advice. Do your own research.", "", f"${t} #{t} #CryptoTrading"])
     return "\n".join([
         hook(t, setup["pct24"], rsi, vol_x, rng), "",
         analysis(setup, rsi, vol_x), "",
