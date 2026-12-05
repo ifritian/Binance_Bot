@@ -78,6 +78,7 @@ import outcome_tracker
 import basket_tracker
 import binance_alerts
 import listing_tracker
+import news_card
 import news_explainer
 import news_radar
 import post_cards
@@ -2628,7 +2629,19 @@ def try_publish_news_explainer() -> None:
     if text is None:
         queue_manager.set_retry_backoff("news_explainer", 0.25)
         return
-    images = [p for p in (_coin_chart(ticker, 2), _coin_chart(ticker, 7)) if p]
+    images = []
+    try:   # собственная карточка к новости (стиль зависит от аккаунта), затем график монеты
+        pct = news_radar.fetch_changes([ticker]).get(ticker)
+        bars = mover_setups.fetch_klines(ticker, "4h", 42)
+        if pct is not None:
+            card = news_card.render(text.split("\n")[0], ticker, pct, [b[4] for b in bars],
+                                    Path("charts") / f"news_card_{ticker}.png", n.get("source", ""))
+            images.append(card)
+    except Exception:
+        logger.exception("Не удалось построить карточку новости")
+    chart = _coin_chart(ticker, 7)
+    if chart:
+        images.append(chart)
     try:
         _post("news_explainer", news_explainer.build_post(text, [ticker]), image_paths=images or None)
     except binance_publisher.PublishError as e:
