@@ -78,6 +78,7 @@ import outcome_tracker
 import basket_tracker
 import binance_alerts
 import listing_tracker
+import news_explainer
 import news_radar
 import post_cards
 import weekly_brief
@@ -2591,6 +2592,55 @@ def try_publish_binance_breaking() -> None:
     queue_manager.set_last_post_time("square_global")
 
 
+def try_publish_news_explainer() -> None:
+    """Объяснённая новость (news_explainer.py): заголовок, суть, три пункта, вывод, два графика монеты."""
+    if not config.NEWS_EXPLAINER_ENABLED or config.SQUARE_TEMPLATE_LANG != "en" or not config.GROQ_API_KEY:
+        return
+    if not queue_manager.should_retry_now("news_explainer") or not _square_slot_available():
+        return
+    if queue_manager.seconds_since_last_post("news_explainer") < config.NEWS_EXPLAINER_MIN_INTERVAL_HOURS * 3600:
+        return
+    now = time.time()
+    log = [p for p in (queue_manager._get("square_post_log") or []) if now - p["ts"] < 36 * 3600]
+    if len([p for p in log if p.get("fmt") == "news_explainer" and now - p["ts"] < 86400]) >= config.NEWS_EXPLAINER_MAX_PER_DAY:
+        return
+    state = queue_manager._get("news_radar_state") or {}
+    seen_news = set(state.get("news", []))
+    recent = [p.get("head", "") for p in log if p.get("fmt") in ("news_move", "breaking_news", "news_explainer")] \
+        + peer.recent_post_heads(36, ("news_move", "breaking_news", "news_explainer"))
+    picked = news_explainer.pick(news_radar.fetch_news(now, 8.0), seen_news, recent, coin_whitelist.is_allowed)
+    if picked is None:
+        queue_manager.set_retry_backoff("news_explainer", 0.5)
+        return
+    n, ticker = picked
+    try:
+        text = news_explainer.generate(n, news_explainer.fetch_article(n["link"], n.get("summary", "")))
+    except groq_client.GroqRateLimited as e:
+        queue_manager.set_retry_backoff("news_explainer", max(e.retry_after_seconds / 3600, 5 / 60))
+        return
+    except Exception as e:
+        logger.error("News explained: ошибка генерации: %s", e)
+        queue_manager.set_retry_backoff("news_explainer", 1)
+        return
+    seen_news.add(n["id"])
+    state["news"] = sorted(seen_news)[-200:]
+    queue_manager._set("news_radar_state", state)
+    if text is None:
+        queue_manager.set_retry_backoff("news_explainer", 0.25)
+        return
+    images = [p for p in (_coin_chart(ticker, 2), _coin_chart(ticker, 7)) if p]
+    try:
+        _post("news_explainer", news_explainer.build_post(text, [ticker]), image_paths=images or None)
+    except binance_publisher.PublishError as e:
+        logger.error("Ошибка публикации News explained: %s", e)
+        _record_publish_error("news_explainer", e)
+        queue_manager.set_retry_backoff("news_explainer", 1)
+        return
+    logger.info("Опубликована объяснённая новость: %s", n["title"][:80])
+    queue_manager.set_last_post_time("news_explainer")
+    queue_manager.set_last_post_time("square_global")
+
+
 def try_publish_breaking_news() -> None:
     """Срочная новость из RSS (взлом, банкротство, депег, арест, иск): пост сразу, вне расписания и дневного окна."""
     if not config.BREAKING_NEWS_ENABLED or config.SQUARE_TEMPLATE_LANG != "en":
@@ -3468,6 +3518,7 @@ def tick() -> None:
         try_publish_momentum()
         try_publish_weekly_brief()
         try_publish_news_radar()
+        try_publish_news_explainer()
         if config.LEGACY_SCANNER_ENABLED:
             try_publish_currency_post()
         try_publish_hypothetical_post()
