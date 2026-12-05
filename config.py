@@ -818,6 +818,9 @@ def validate_config() -> list[str]:
         required = {"FOLLOWUP_CHANNEL_USERNAME": FOLLOWUP_CHANNEL_USERNAME, "TELEGRAM_BOT_TOKEN": TELEGRAM_BOT_TOKEN, **required}
     return [name for name, value in required.items() if not value]
 # Новости + события Binance (news_radar.py): сводка объявлений и заголовок с ценой за 24ч.
+NEWS_EXPLAINER_ENABLED = (os.environ.get("NEWS_EXPLAINER_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
+NEWS_EXPLAINER_MAX_PER_DAY = int(os.environ.get("NEWS_EXPLAINER_MAX_PER_DAY") or 2)
+NEWS_EXPLAINER_MIN_INTERVAL_HOURS = float(os.environ.get("NEWS_EXPLAINER_MIN_INTERVAL_HOURS") or 4)
 NEWS_RADAR_ENABLED = (os.environ.get("NEWS_RADAR_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 MARKET_NEWS_ENABLED = (os.environ.get("MARKET_NEWS_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 NEWS_MOVE_MAX_PER_DAY = int(os.environ.get("NEWS_MOVE_MAX_PER_DAY") or 3)
@@ -866,7 +869,7 @@ BINANCE_BREAKING_MAX_PER_DAY = int(os.environ.get("BINANCE_BREAKING_MAX_PER_DAY"
 
 # Дублирование новых форматов Square в Telegram и Bluesky (английский, как и Square).
 CROSSPOST_FORMATS = {x.strip() for x in (os.environ.get("CROSSPOST_FORMATS") or
-                     "digest,fear_greed,breakout,hot_mover,mover_result,mover_followup,level_check,funding,anchor,rsi_extreme,market_shock,binance_breaking,breaking_news,wry,volume_alert,quick_setup,momentum,binance_radar,news_move,listing,listing_report,weekly_brief").split(",") if x.strip()}
+                     "digest,fear_greed,breakout,hot_mover,mover_result,mover_followup,level_check,funding,anchor,rsi_extreme,market_shock,binance_breaking,breaking_news,wry,volume_alert,quick_setup,momentum,binance_radar,news_move,news_explainer,listing,listing_report,weekly_brief").split(",") if x.strip()}
 # Старые русскоязычные форматы Telegram/Bluesky (глоссарий, ребаланс, мини-урок, hot take, вопрос аудитории).
 LEGACY_CHANNEL_FORMATS_ENABLED = (os.environ.get("LEGACY_CHANNEL_FORMATS_ENABLED") or "false").strip().lower() in ("1", "true", "yes")
 
