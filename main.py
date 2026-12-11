@@ -78,6 +78,7 @@ import outcome_tracker
 import basket_tracker
 import binance_alerts
 import listing_tracker
+import format_priority
 import news_card
 import news_explainer
 import news_radar
@@ -692,7 +693,7 @@ def _publish_win_celebrations(closed_records: list) -> None:
     for record in closed_records:
         if record.get("result") != "win":
             continue
-        if not _square_slot_available():
+        if not _square_slot_available(fmt="_publish_win_celebrations"):
             # Что-то в Square уже вышло совсем недавно (другой формат
             # или предыдущая победа из ЭТОГО ЖЕ цикла, если побед
             # несколько сразу) - останавливаемся, а не копим отставание:
@@ -779,7 +780,7 @@ def _video_published(fmt: str) -> None:
         queue_manager._set("video_rot", int(queue_manager._get("video_rot") or 0) + 1)
 
 
-def _square_slot_available(spacing_minutes: float | None = None, check_cap: bool = True) -> bool:
+def _square_slot_available(spacing_minutes: float | None = None, check_cap: bool = True, fmt: str | None = None) -> bool:
     """Общий "антидребезг" между ЛЮБЫМИ двумя постами в Binance Square -
     см. config.MIN_SQUARE_POST_SPACING_MINUTES. Вызывать в начале КАЖДОЙ
     try_publish_*, которая может опубликовать что-то в Square, сразу
@@ -805,9 +806,19 @@ def _square_slot_available(spacing_minutes: float | None = None, check_cap: bool
         return True
     now = time.time()
     log = queue_manager._get("square_post_log") or []
-    if _posts_counted_today(log, now) >= config.SQUARE_MAX_POSTS_PER_DAY:
+    done = _posts_counted_today(log, now)
+    if done >= config.SQUARE_MAX_POSTS_PER_DAY:
         return False
+    if fmt and not format_priority.allowed(fmt, _posts_today_list(log, now), config.SQUARE_MAX_POSTS_PER_DAY - done, now):
+        return False     # слот зарезервирован под формат важнее (format_priority.py)
     return True
+
+
+def _posts_today_list(log: list, now: float) -> list:
+    day_start = now - now % 86400
+    start, end = config.SQUARE_ACTIVE_HOUR_START_UTC, config.SQUARE_ACTIVE_HOUR_END_UTC
+    return [p for p in log if p.get("ts", 0) >= day_start and p.get("fmt") not in NON_POST_FORMATS
+            and start <= time.gmtime(p.get("ts", 0)).tm_hour < end]
 
 
 def _posts_counted_today(log: list, now: float) -> int:
@@ -909,7 +920,7 @@ def try_publish_market_digest() -> None:
         return
     if not queue_manager.should_retry_now("market_digest"):
         return
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="market_digest"):
         return
 
     data = market_digest.fetch_movers()
@@ -945,7 +956,7 @@ def try_publish_square_question() -> None:
         return
     if not queue_manager.should_retry_now("square_question"):
         return
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="square_question"):
         return
     text, ticker = square_question.pick_question(queue_manager._get("square_question_last"))
     text = square_question.enrich(text, ticker, mover_setups.fetch_klines(ticker, "1h", 24), mover_setups._px)
@@ -980,7 +991,7 @@ def try_publish_trend_breakout() -> None:
     evs = trend_breakout.pending_events()
     if not evs:
         return
-    if not queue_manager.should_retry_now("trend_breakout") or not _square_slot_available():
+    if not queue_manager.should_retry_now("trend_breakout") or not _square_slot_available(fmt="trend_breakout"):
         return
     charts = [c for c in (trend_breakout.build_chart(e) for e in evs) if c]
     try:
@@ -1079,7 +1090,7 @@ def try_publish_mover_result() -> None:
     if sum(1 for p in (queue_manager._get("square_post_log") or []) if p.get("fmt") == "mover_result" and p.get("ts", 0) >= today) >= MOVER_RESULT_MAX_PER_DAY:
         return
     # Итоги (и плюсовые, и минусовые) - основа доверия: не конкурируют с общим дневным лимитом, но окно и пауза между постами действуют.
-    if not _square_slot_available(check_cap=False):
+    if not _square_slot_available(check_cap=False, fmt="mover_result"):
         return
     text = mover_setups.build_result_text(c)
     chart = _mover_result_chart(c)
@@ -1250,7 +1261,7 @@ def try_publish_video() -> None:
         return
     if queue_manager._get("video_done") == today or not _video_allowed("video"):
         return
-    if not queue_manager.should_retry_now("video") or not _square_slot_available(40, check_cap=False):
+    if not queue_manager.should_retry_now("video") or not _square_slot_available(40, check_cap=False, fmt="video"):
         return
     data = market_digest.fetch_movers()
     if data is None:
@@ -1301,7 +1312,7 @@ def _publish_video_kind(fmt: str, hour: int, parity: int, build) -> None:
     today = now.strftime("%Y-%m-%d")
     if not (hour <= now.hour <= hour + 4) or not _video_allowed(fmt):
         return
-    if queue_manager._get(f"{fmt}_done") == today or not queue_manager.should_retry_now(fmt) or not _square_slot_available(40, check_cap=False):
+    if queue_manager._get(f"{fmt}_done") == today or not queue_manager.should_retry_now(fmt) or not _square_slot_available(40, check_cap=False, fmt="_publish_video_kind"):
         return
     try:
         built = build(now)
@@ -1388,7 +1399,7 @@ def try_publish_mover_followup() -> None:
         return
     now = time.time()
     fl = queue_manager._get("mover_followups") or []
-    if not fl or not queue_manager.should_retry_now("mover_followup") or not _square_slot_available():
+    if not fl or not queue_manager.should_retry_now("mover_followup") or not _square_slot_available(fmt="mover_followup"):
         return
     done_24h = [f for f in fl if f.get("done") and now - f.get("done_ts", 0) < 86400]
     if len(done_24h) >= 2:
@@ -1424,7 +1435,7 @@ def try_publish_fng_post() -> None:
         return
     if queue_manager._get("fng_done") == today:
         return
-    if not queue_manager.should_retry_now("fng") or not _square_slot_available():
+    if not queue_manager.should_retry_now("fng") or not _square_slot_available(fmt="fng_post"):
         return
     data = event_posts.fetch_fng()
     if data is None:
@@ -1448,7 +1459,7 @@ def try_publish_news_radar() -> None:
     """Новости + события Binance: заголовок с ценой за 24ч или сводка объявлений."""
     if not config.NEWS_RADAR_ENABLED:
         return
-    if not queue_manager.should_retry_now("news_radar") or not _square_slot_available():
+    if not queue_manager.should_retry_now("news_radar") or not _square_slot_available(fmt="news_radar"):
         return
     now = time.time()
     state = queue_manager._get("news_radar_state") or {}
@@ -1525,7 +1536,7 @@ def try_publish_weekly_brief() -> None:
     week = now.strftime("%G-W%V")
     if queue_manager._get("weekly_brief_done") == week:
         return
-    if not queue_manager.should_retry_now("weekly_brief") or not _square_slot_available():
+    if not queue_manager.should_retry_now("weekly_brief") or not _square_slot_available(fmt="weekly_brief"):
         return
     d = weekly_brief.collect(time.time())
     if not weekly_brief.enough_data(d):
@@ -1564,7 +1575,7 @@ def try_publish_momentum() -> None:
     if time.time() - pending.get("ts", 0) > 36 * 3600:
         queue_manager._set("xsmom_pending", None)     # устарело - не публикуем вчерашнюю доску
         return
-    if not queue_manager.should_retry_now("momentum") or not _square_slot_available():
+    if not queue_manager.should_retry_now("momentum") or not _square_slot_available(fmt="momentum"):
         return
     card = post_cards.momentum_card(pending["event"])
     try:
@@ -1614,7 +1625,7 @@ def try_publish_listing_report() -> None:
         queue_manager.set_last_post_time("listing_scan")
     listing_tracker.advance(now)
     ev = listing_tracker.pending_event(now)
-    if ev is None or not queue_manager.should_retry_now("listing_report") or not _square_slot_available():
+    if ev is None or not queue_manager.should_retry_now("listing_report") or not _square_slot_available(fmt="listing_report"):
         return
     text = listing_tracker.build_text(ev, listing_tracker.summary(ev["kind"]))
     card = post_cards.listing_card(ev)
@@ -1636,7 +1647,7 @@ def try_publish_listing_announcement() -> None:
         return
     if queue_manager.seconds_since_last_post("announcement") < config.ANNOUNCEMENTS_MIN_INTERVAL_HOURS * 3600:
         return
-    if not queue_manager.should_retry_now("announcement") or not _square_slot_available():
+    if not queue_manager.should_retry_now("announcement") or not _square_slot_available(fmt="listing_announcement"):
         return
     seen = set(queue_manager._get("announcements_seen") or [])
     fresh = [a for a in event_posts.fetch_listing_announcements(time.time()) if a["code"] not in seen]
@@ -1697,7 +1708,7 @@ def try_publish_currency_post() -> None:
 
     if seconds_elapsed < min_seconds:
         return  # окно публикации ещё не открылось
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="currency_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     # Только "узнаваемые" монеты (coin_whitelist) - по остальным посты
@@ -1822,7 +1833,7 @@ def try_publish_opinion_post() -> None:
         return
     if not queue_manager.should_retry_now("opinion"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="opinion_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации (мнение) открыто - генерирую пост")
@@ -1919,7 +1930,7 @@ def try_publish_news_take() -> None:
         return  # недавно был сбой - ждём отступ, не долбим сеть на каждом тике
     if not news_opinion_generator.is_news_window_open():
         return
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="news_take"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно новостного поста открыто - проверяю канал %s", config.NEWS_SOURCE_CHANNEL)
@@ -1998,7 +2009,7 @@ def try_publish_hypothetical_post() -> None:
         return
     if not queue_manager.should_retry_now("hypothetical"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="hypothetical_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации ('а что если?', Binance Square) открыто - генерирую пост")
@@ -2337,7 +2348,7 @@ def try_publish_level_check() -> None:
     if not (config.LEVEL_CHECK_HOUR_UTC <= now.hour <= config.LEVEL_CHECK_HOUR_UTC + 11):
         return
     st = queue_manager._get(level_check.KEY) or {"n": 0, "hist": [], "open": None, "done": ""}
-    if st["done"] == today or not queue_manager.should_retry_now("level_check") or not _square_slot_available():
+    if st["done"] == today or not queue_manager.should_retry_now("level_check") or not _square_slot_available(fmt="level_check"):
         return
     n = st["n"] + 1
     ticker = level_check.pick_ticker(n)
@@ -2380,7 +2391,7 @@ def try_publish_funding_radar() -> None:
     if not (config.FUNDING_HOUR_UTC <= now.hour <= config.FUNDING_HOUR_UTC + 10):
         return
     st = queue_manager._get(funding_radar.KEY) or {}
-    if st.get("done") == today or not queue_manager.should_retry_now("funding") or not _square_slot_available():
+    if st.get("done") == today or not queue_manager.should_retry_now("funding") or not _square_slot_available(fmt="funding_radar"):
         return
     rates = funding_radar.fetch()
     st["status"] = funding_radar.LAST_STATUS
@@ -2421,7 +2432,7 @@ def try_publish_anchor() -> None:
     now = event_posts.now_utc()
     done = queue_manager._get("anchor_done") or []
     hit = anchors.due(now, done)
-    if hit is None or not queue_manager.should_retry_now("anchor") or not _square_slot_available():
+    if hit is None or not queue_manager.should_retry_now("anchor") or not _square_slot_available(fmt="anchor"):
         return
     phase, e = hit
     fk = mover_setups.fetch_klines
@@ -2460,7 +2471,7 @@ def try_publish_rsi_alert() -> None:
         return
     if queue_manager.seconds_since_last_post("rsi_scan") < config.RSI_SCAN_MIN_GAP_SECONDS:
         return
-    if not queue_manager.should_retry_now("rsi_alert") or not _square_slot_available():
+    if not queue_manager.should_retry_now("rsi_alert") or not _square_slot_available(fmt="rsi_alert"):
         return
     now = time.time()
     log = {t: ts for t, ts in (queue_manager._get(rsi_alert.KEY) or {}).items() if now - ts < 86400}
@@ -2597,7 +2608,7 @@ def try_publish_news_explainer() -> None:
     """Объяснённая новость (news_explainer.py): заголовок, суть, три пункта, вывод, два графика монеты."""
     if not config.NEWS_EXPLAINER_ENABLED or config.SQUARE_TEMPLATE_LANG != "en" or not config.GROQ_API_KEY:
         return
-    if not queue_manager.should_retry_now("news_explainer") or not _square_slot_available():
+    if not queue_manager.should_retry_now("news_explainer") or not _square_slot_available(fmt="news_explainer"):
         return
     if queue_manager.seconds_since_last_post("news_explainer") < config.NEWS_EXPLAINER_MIN_INTERVAL_HOURS * 3600:
         return
@@ -2726,7 +2737,7 @@ def try_publish_wry() -> None:
     """Редкая сухая шутка по реальному поводу (см. wry.py): не чаще раза в ~2 дня, 3 в неделю, не рядом с паникой."""
     if not config.WRY_ENABLED or config.SQUARE_TEMPLATE_LANG != "en":
         return
-    if not queue_manager.should_retry_now("wry") or not _square_slot_available():
+    if not queue_manager.should_retry_now("wry") or not _square_slot_available(fmt="wry"):
         return
     now = time.time()
     st = queue_manager._get(wry.KEY) or {}
@@ -2783,7 +2794,7 @@ def try_publish_video_news() -> None:
     """Видео-новость: значимый сюжет (>=2 издания) в стиле новостной сводки с голосом, графиком и субтитрами."""
     if not (config.VIDEO_ENABLED and config.VIDEO_NEWS_ENABLED) or config.SQUARE_TEMPLATE_LANG != "en":
         return
-    if not queue_manager.should_retry_now("video_news") or not _video_allowed("video_news") or not _square_slot_available(40, check_cap=False):
+    if not queue_manager.should_retry_now("video_news") or not _video_allowed("video_news") or not _square_slot_available(40, check_cap=False, fmt="video_news"):
         return
     now = time.time()
     st = queue_manager._get("video_news_state") or {}
@@ -2928,7 +2939,7 @@ def try_publish_quick_setup() -> None:
     """Частый мини-формат: введение, вход, стоп, цель, дисклеймер, тикер и хэштеги + график с пометками от руки."""
     if not config.QUICK_SETUP_ENABLED or config.SQUARE_TEMPLATE_LANG != "en":
         return
-    if not queue_manager.should_retry_now("quick_setup") or not _square_slot_available(config.QUICK_SETUP_GLOBAL_SPACING_MINUTES, check_cap=False):
+    if not queue_manager.should_retry_now("quick_setup") or not _square_slot_available(config.QUICK_SETUP_GLOBAL_SPACING_MINUTES, check_cap=False, fmt="quick_setup"):
         return
     if queue_manager.seconds_since_last_post("quick_setup_scan") < 600:
         return
@@ -3107,7 +3118,7 @@ def try_publish_treasury_post() -> None:
         return
     if not queue_manager.should_retry_now("treasury"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="treasury_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации (Treasury Index) открыто - считаю индекс")
@@ -3174,7 +3185,7 @@ def try_publish_index_signal_post() -> None:
         return
     if not queue_manager.should_retry_now("index_signal"):
         return
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="index_signal_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     picked = queue_manager.get_pending_index_signal(config.MIN_INDEX_SIGNAL_SCORE_TO_PUBLISH)
@@ -3230,7 +3241,7 @@ def try_publish_article_post() -> None:
         return
     if not queue_manager.should_retry_now("article"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="article_post"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации (статья) открыто - собираю историю за неделю")
@@ -3304,7 +3315,7 @@ def try_publish_accuracy_report() -> None:
         return
     if not queue_manager.should_retry_now("accuracy_report"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="accuracy_report"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации (отчёт точности) открыто - считаю статистику")
@@ -3359,7 +3370,7 @@ def try_publish_loss_review() -> None:
         return
     if not queue_manager.should_retry_now("loss_review"):
         return  # недавно был сбой - ждём отступ, не долбим API на каждом тике
-    if not _square_slot_available():
+    if not _square_slot_available(fmt="loss_review"):
         return  # что-то другое недавно вышло в Square - подождём, окно не сгорает
 
     logger.info("Окно публикации (разбор промахов) открыто - собираю закрытые убыточные сигналы")
