@@ -3506,6 +3506,7 @@ def tick() -> None:
         try_publish_hot_mover()   # срочное: раньше плановых слотов, иначе их интервал задержит пост про скачок
         try_publish_level_check()   # раньше обычных слотов: иначе плотный график постов отодвигает серию
         try_publish_market_digest()
+        try_publish_news_explainer()   # до плановых форматов: при дневном лимите они иначе всегда занимают слот первыми
         try_publish_fng_post()   # дневной слот: идёт раньше событийных форматов, иначе они забирают окно
         try_publish_square_question()
         try_publish_wry()
@@ -3531,7 +3532,6 @@ def tick() -> None:
         try_publish_momentum()
         try_publish_weekly_brief()
         try_publish_news_radar()
-        try_publish_news_explainer()
         if config.LEGACY_SCANNER_ENABLED:
             try_publish_currency_post()
         try_publish_hypothetical_post()
