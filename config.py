@@ -866,7 +866,7 @@ STORY_VIDEO_ENABLED = (os.environ.get("STORY_VIDEO_ENABLED") or "true").strip().
 VIDEO_NEWS_ENABLED = (os.environ.get("VIDEO_NEWS_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 VIDEO_NEWS_MIN_GAP_HOURS = float(os.environ.get("VIDEO_NEWS_MIN_GAP_HOURS") or 20)
 VIDEO_NEWS_MAX_PER_WEEK = int(os.environ.get("VIDEO_NEWS_MAX_PER_WEEK") or 4)
-BREAKING_NEWS_ENABLED = (os.environ.get("BREAKING_NEWS_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
+BREAKING_NEWS_ENABLED = (os.environ.get("BREAKING_NEWS_ENABLED") or "false").strip().lower() in ("1", "true", "yes")
 BREAKING_NEWS_MAX_PER_DAY = int(os.environ.get("BREAKING_NEWS_MAX_PER_DAY") or 2)
 BINANCE_BREAKING_MAX_PER_DAY = int(os.environ.get("BINANCE_BREAKING_MAX_PER_DAY") or 2)
 

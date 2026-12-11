@@ -55,3 +55,9 @@ def test_pick_skips_seen_and_repeats():
     got = ne.pick(news, {"1"}, [], lambda t: True)
     assert got and got[0]["id"] == "2" and got[1] == "SOL"
     assert ne.pick(news, {"1", "2"}, [], lambda t: True) is None
+
+
+def test_pick_prefers_urgent():
+    news = [{"id": "1", "title": "Bitcoin ETF approved by SEC"}, {"id": "2", "title": "Exchange hacked, funds stolen"}]
+    got = ne.pick(news, set(), [], lambda t: True)
+    assert got[0]["id"] == "2" and got[1] == "BTC"

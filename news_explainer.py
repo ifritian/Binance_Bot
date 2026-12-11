@@ -110,14 +110,14 @@ def generate(item: dict, article: str) -> str | None:
 
 def pick(news: list[dict], seen: set[str], recent_texts: list[str], coin_ok) -> tuple[dict, str] | None:
     """(новость, тикер) - первая свежая новость про разрешённую монету или про рынок в целом (тогда BTC)."""
-    for n in news:
-        if n["id"] in seen or news_radar.is_repeat(n["title"], recent_texts):
-            continue
+    fresh = [n for n in news if n["id"] not in seen and not news_radar.is_repeat(n["title"], recent_texts)]
+    fresh.sort(key=lambda n: not news_radar._URGENT_RE.search(n["title"]))   # срочные (взлом, иск, депег) - первыми
+    for n in fresh:
         t = news_radar.coin_in_headline(n["title"])
         if t and coin_ok(t):
             return n, t
-        if news_radar._MARKET_RE.search(n["title"]):
-            return n, "BTC"
+        if news_radar._MARKET_RE.search(n["title"]) or news_radar._URGENT_RE.search(n["title"]):
+            return n, t if t else "BTC"
     return None
 
 
