@@ -12,6 +12,8 @@ import requests
 
 import config
 import news_radar
+import queue_manager
+import style_guide
 from groq_client import call_groq
 
 logger = logging.getLogger(__name__)
@@ -24,22 +26,19 @@ _NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 _COMMON = """You write one structured Binance Square post about a news item that was just published.
 Use ONLY facts that are in the source text below. Never add numbers, names, dates or quotes that are not in the source.
-Format, exactly:
-Line 1: a short headline-hook (max 12 words, no hashtags, may end with ? or !).
-Line 2: blank.
-Line 3: one sentence saying what happened (a concrete fact).
-Line 4: blank.
-Then exactly three lines, each starting with "• ", each one concrete fact or implication from the source (max 22 words each).
-Then a blank line, then one line starting with "Bottom line:" with your measured conclusion (max 28 words). No buy or sell calls, no price targets.
-Do not name the outlet. Retell in your own words, never copy 6+ words in a row from the source. No emojis except at most one in the headline.
+Line 1 is always a short headline-hook (max 12 words, no hashtags, may end with ? or !), then a blank line.
+{shape}
+The 'Bottom line:' line is your measured conclusion (max 28 words). No buy or sell calls, no price targets.
+Do not name the outlet. Retell in your own words, never copy 6+ words in a row from the source.
 Reply with the post only."""
 
 VOICE_MAIN = "Voice: calm, analytical, precise. Like an experienced market analyst: separates fact from speculation, no hype, no exclamation marks." 
 VOICE_B = "Voice: warmer and more emotional, personal reactions allowed (\"honestly, this one caught my eye\"), exclamation marks allowed, but still factual and never a call to buy or sell."
 
 
-def system_prompt() -> str:
-    return _COMMON + "\n" + (VOICE_B if config.PROFILE == "b" else VOICE_MAIN)
+def system_prompt(skeleton: str = "bullets") -> str:
+    return (_COMMON.format(shape=style_guide.SKELETONS[skeleton]) + "\n" + style_guide.RULES + "\n"
+            + (VOICE_B if config.PROFILE == "b" else VOICE_MAIN))
 
 
 def _strip_tags(t: str) -> str:
@@ -70,11 +69,12 @@ def _has_overlap(text: str, source: str) -> bool:
     return any(" " + " ".join(w[i:i + _OVERLAP_WORDS]) + " " in src for i in range(len(w) - _OVERLAP_WORDS + 1))
 
 
-def validate(text: str, source: str) -> tuple[bool, str]:
+def validate(text: str, source: str, skeleton: str = "bullets") -> tuple[bool, str]:
     lines = [ln for ln in text.strip().split("\n")]
     bullets = [ln for ln in lines if ln.startswith("• ")]
-    if len(bullets) != 3:
-        return False, f"нужно 3 пункта, есть {len(bullets)}"
+    want = {"bullets": 3, "story": 0, "qa": 2}[skeleton]
+    if len(bullets) != want:
+        return False, f"нужно {want} пунктов, есть {len(bullets)}"
     if not any(ln.startswith("Bottom line:") for ln in lines):
         return False, "нет строки Bottom line"
     if len(text) > MAX_LEN or len(lines[0]) < 8:
@@ -86,7 +86,7 @@ def validate(text: str, source: str) -> tuple[bool, str]:
         return False, f"числа не из источника: {sorted(extra)[:4]}"
     if _has_overlap(text, source):
         return False, "дословный кусок источника"
-    return True, ""
+    return style_guide.check(text)
 
 
 def clean_output(raw: str) -> str:
@@ -97,15 +97,19 @@ def clean_output(raw: str) -> str:
 
 
 def generate(item: dict, article: str) -> str | None:
+    """Скелет ротируется (не два одинаковых подряд); при провале проверки одна повторная попытка."""
     source = f"{item['title']}. {article}"
-    raw = call_groq(system_prompt(), f"Source text:\n{source}\n\nWrite the post.", max_tokens=450, temperature=0.8,
-                    model=config.GROQ_MODEL_SECONDARY)
-    text = clean_output(raw)
-    ok, why = validate(text, source)
-    if not ok:
-        logger.warning("News explained не прошёл проверку: %s", why)
-        return None
-    return text
+    skeleton = style_guide.pick_skeleton(queue_manager._get("news_explainer_skeleton"))
+    for attempt in range(2):
+        raw = call_groq(system_prompt(skeleton), f"Source text:\n{source}\n\nWrite the post.", max_tokens=450,
+                        temperature=0.9, model=config.GROQ_MODEL_SECONDARY)
+        text = clean_output(raw)
+        ok, why = validate(text, source, skeleton)
+        if ok:
+            queue_manager._set("news_explainer_skeleton", skeleton)
+            return text
+        logger.warning("News explained не прошёл проверку (попытка %d): %s", attempt + 1, why)
+    return None
 
 
 def pick(news: list[dict], seen: set[str], recent_texts: list[str], coin_ok) -> tuple[dict, str] | None:

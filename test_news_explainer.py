@@ -44,8 +44,13 @@ def test_build_post_tail(monkeypatch):
 
 
 def test_generate_uses_groq_and_validates(monkeypatch):
+    store = {}
+    monkeypatch.setattr(ne.queue_manager, "_get", lambda k, d=None: store.get(k, d))
+    monkeypatch.setattr(ne.queue_manager, "_set", lambda k, v: store.__setitem__(k, v))
+    monkeypatch.setattr(ne.style_guide, "pick_skeleton", lambda last, rng=None: "bullets")
     monkeypatch.setattr(ne, "call_groq", lambda *a, **k: GOOD)
     assert ne.generate({"title": "Bitcoin fell 17%"}, SRC) == GOOD
+    assert store["news_explainer_skeleton"] == "bullets"
     monkeypatch.setattr(ne, "call_groq", lambda *a, **k: "no structure")
     assert ne.generate({"title": "x"}, SRC) is None
 
