@@ -80,6 +80,7 @@ import binance_alerts
 import listing_tracker
 import format_priority
 import news_card
+import trade_review
 import news_explainer
 import news_radar
 import post_cards
@@ -1092,7 +1093,7 @@ def try_publish_mover_result() -> None:
     # Итоги (и плюсовые, и минусовые) - основа доверия: не конкурируют с общим дневным лимитом, но окно и пауза между постами действуют.
     if not _square_slot_available(check_cap=False, fmt="mover_result"):
         return
-    text = mover_setups.build_result_text(c)
+    text = trade_review.build(c)
     chart = _mover_result_chart(c)
     try:
         result = _post("mover_result", text, image_paths=[chart] if chart else None)
