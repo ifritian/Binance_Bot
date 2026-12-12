@@ -101,16 +101,18 @@ def build_text(ev: dict, px, fng: dict | None = None, context: str | None = None
     rng = rng or random
     crash = ev["kind"] == "crash"
     b24, fast = ev["btc24"], ev["btc_fast"]
-    if crash:
-        head = rng.choice(["STOP. Look at what is happening to the market right now.", "STOP SCROLLING. The whole market is bleeding.",
-                           "Wait. Check your portfolio. Everything is red.", "STOP. Something just broke across crypto."])
-    else:
-        head = rng.choice(["STOP. The whole market is ripping higher right now.", "STOP SCROLLING. Everything is green at the same time.",
-                           "Wait. Check the charts. Crypto is jumping across the board."])
+    k = round(ev["breadth"] * ev["n"])
+    word = "down" if crash else "up"
+    # заход: конкретные числа и недосказанность вместо крика "STOP" (пробел любопытства без давления срочностью)
+    head = rng.choice([
+        f"{k} of {ev['n']} liquid coins are {word} at the same time. That is not a coin story, it is a market story.",
+        f"Everything is moving {word} together: {k} of {ev['n']} majors, median {ev['median']:+.1f}%. What is behind it?",
+        f"When {k} of {ev['n']} liquid coins move {word} at once, one thing usually drives it. Here is what the numbers show.",
+    ])
     lines = [head, "", f"$BTC {px(ev['btc_price'])}: {b24:+.1f}% in 24h" + (f", {fast:+.1f}% in the last hour." if fast is not None and abs(fast) >= 0.5 else ".")]
     if context:
         lines.append(context)
-    lines.append(f"{round(ev['breadth'] * ev['n'])} of {ev['n']} liquid coins are {'down' if crash else 'up'}. Median move: {ev['median']:+.1f}%.")
+    lines.append(f"Median move across the {ev['n']} coins: {ev['median']:+.1f}%.")
     lines.append(f"{'Hardest hit' if crash else 'Leading'}: " + ", ".join(f"${t} {p:+.1f}%" for t, _pr, p, _v in ev["leaders"]) + ".")
     sent = sentiment_line(ev, fng)
     if sent:
