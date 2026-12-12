@@ -821,6 +821,7 @@ def validate_config() -> list[str]:
 PRIORITY_ENABLED = (os.environ.get("PRIORITY_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 PRIORITY_TIER1_QUOTA = int(os.environ.get("PRIORITY_TIER1_QUOTA") or 2)
 PRIORITY_TIER2_QUOTA = int(os.environ.get("PRIORITY_TIER2_QUOTA") or 1)
+TRADE_REVIEW_ENABLED = (os.environ.get("TRADE_REVIEW_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 NEWS_EXPLAINER_ENABLED = (os.environ.get("NEWS_EXPLAINER_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 NEWS_EXPLAINER_MAX_PER_DAY = int(os.environ.get("NEWS_EXPLAINER_MAX_PER_DAY") or 2)
 NEWS_EXPLAINER_MIN_INTERVAL_HOURS = float(os.environ.get("NEWS_EXPLAINER_MIN_INTERVAL_HOURS") or 4)
