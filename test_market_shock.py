@@ -34,7 +34,7 @@ def test_text_has_no_links_and_uses_unicode_minus():
     t = ms.build_text(ev, lambda x: f"{x:.0f}", fng={"value": 72, "label": "Greed", "prev": 70}, context="ctx line", rng=random.Random(1))
     assert "http" not in t and "-5" not in t and "Not financial advice" in t
     assert "Fear & Greed Index: 72" in t and "still greedy" in t and "ctx line" in t
-    assert t.split("\n")[0].startswith(("STOP", "Wait"))
+    assert "STOP" not in t and "liquid coins" in t.split("\n")[0]
 
 
 def test_context_line_counts_days():
