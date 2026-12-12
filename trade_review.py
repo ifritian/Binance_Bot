@@ -12,6 +12,7 @@ import time
 import config
 import mover_setups
 import news_radar
+import style_guide
 from groq_client import call_groq
 from news_explainer import _numbers as _num_strings
 
@@ -83,7 +84,7 @@ def validate(text: str, facts: str) -> tuple[bool, str]:
     extra = _numbers(text) - _numbers(facts)
     if extra:
         return False, f"числа не из фактов: {sorted(extra)[:4]}"
-    return True, ""
+    return style_guide.check(text)
 
 
 def fallback(c: dict, s: dict | None = None) -> str:
@@ -96,7 +97,7 @@ def build(c: dict, s: dict | None = None) -> str:
     try:
         g = gather(c)
         facts = facts_text(c, g)
-        system = _PROMPT.format(tone_line=_tone_line(c)) + "\n" + (_VOICE_B if config.PROFILE == "b" else _VOICE_MAIN)
+        system = _PROMPT.format(tone_line=_tone_line(c)) + "\n" + style_guide.RULES + "\n" + (_VOICE_B if config.PROFILE == "b" else _VOICE_MAIN)
         text = call_groq(system, f"Facts:\n{facts}\n\nWrite the post.", max_tokens=450, temperature=0.8,
                          model=config.GROQ_MODEL_SECONDARY).strip().strip('"')
         ok, why = validate(text, facts)
