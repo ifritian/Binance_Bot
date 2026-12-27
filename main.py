@@ -2538,6 +2538,10 @@ def try_publish_rsi_alert() -> None:
 def try_send_rsi_telegram() -> None:
     """Мгновенный алерт в Telegram: часовой RSI(14) на пределе у ликвидной монеты. Без слотов Square и без отложенного кросспоста."""
     if not config.RSI_TG_ENABLED or config.SQUARE_TEMPLATE_LANG != "en" or not telegram_publisher.is_configured():
+        if queue_manager.seconds_since_last_post("rsi_tg_hb") >= 1800:
+            queue_manager.set_last_post_time("rsi_tg_hb")
+            logger.info("RSI-скан Telegram выключен: enabled=%s lang=%s telegram=%s", config.RSI_TG_ENABLED,
+                        config.SQUARE_TEMPLATE_LANG, telegram_publisher.is_configured())
         return
     if queue_manager.seconds_since_last_post("rsi_tg_scan") < config.RSI_TG_SCAN_GAP_SECONDS:
         return
@@ -2553,6 +2557,10 @@ def try_send_rsi_telegram() -> None:
         rows, coin_whitelist.allowed_tickers(), log, now, min_volume=config.RSI_TG_MIN_VOLUME_USD,
         min_move=config.RSI_TG_MIN_MOVE_PCT, cooldown_s=config.RSI_TG_COOLDOWN_HOURS * 3600,
         sides=config.RSI_TG_SIDES, limit=config.RSI_TG_CANDIDATES)
+    if queue_manager.seconds_since_last_post("rsi_tg_hb") >= 1800:   # «пульс»: видно, что сканер жив, даже без сигналов
+        queue_manager.set_last_post_time("rsi_tg_hb")
+        logger.info("RSI-скан Telegram: монет %d, кандидатов %d (порог RSI %s, рост ≥%s%%, оборот ≥$%sM)", len(rows),
+                    len(cands), config.RSI_TG_HIGH, config.RSI_TG_MIN_MOVE_PCT, config.RSI_TG_MIN_VOLUME_USD / 1e6)
     for _a, t, pct, price, vol in cands:
         bars = mover_setups.fetch_klines(t, "1h", 150)
         d = rsi_telegram.detect(bars, config.RSI_TG_HIGH, config.RSI_TG_LOW, config.RSI_TG_SIDES) if len(bars) >= 60 else None

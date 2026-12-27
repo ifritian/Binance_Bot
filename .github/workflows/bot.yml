@@ -122,6 +122,14 @@ jobs:
       SQUARE_TEMPLATE_LANG: ${{ secrets.SQUARE_TEMPLATE_LANG || 'en' }}
       FNG_ENABLED: ${{ secrets.FNG_ENABLED || 'true' }}
       FNG_HOUR_UTC: ${{ secrets.FNG_HOUR_UTC || '9' }}
+      RSI_TG_ENABLED: ${{ secrets.RSI_TG_ENABLED || 'true' }}
+      RSI_TG_HIGH: ${{ secrets.RSI_TG_HIGH || '80' }}
+      RSI_TG_LOW: ${{ secrets.RSI_TG_LOW || '20' }}
+      RSI_TG_SIDES: ${{ secrets.RSI_TG_SIDES || 'high' }}
+      RSI_TG_MIN_MOVE_PCT: ${{ secrets.RSI_TG_MIN_MOVE_PCT || '3.0' }}
+      RSI_TG_MIN_VOLUME_USD: ${{ secrets.RSI_TG_MIN_VOLUME_USD || '30000000' }}
+      RSI_TG_MAX_PER_DAY: ${{ secrets.RSI_TG_MAX_PER_DAY || '20' }}
+      RSI_TG_COOLDOWN_HOURS: ${{ secrets.RSI_TG_COOLDOWN_HOURS || '6' }}
       CROSSPOST_FORMATS: ${{ secrets.CROSSPOST_FORMATS }}
       LEGACY_CHANNEL_FORMATS_ENABLED: ${{ secrets.LEGACY_CHANNEL_FORMATS_ENABLED || 'false' }}
       LISTING_TRACKER_ENABLED: ${{ secrets.LISTING_TRACKER_ENABLED || 'true' }}
