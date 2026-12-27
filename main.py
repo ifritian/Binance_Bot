@@ -46,6 +46,7 @@ import micro_moments
 import level_check
 import numfmt
 import rsi_alert
+import rsi_telegram
 import market_shock
 import binance_breaking
 import emoji_accent
@@ -507,7 +508,7 @@ def _b64_to_tempfile(image_b64: str, content_type: str | None) -> Path:
 
 def _schedule_crossposts(
     post_text: str, telegram_text: str, image_path, ticker: str | None, hook: str | None, signal,
-    no_teaser: bool = False,
+    no_teaser: bool = False, skip_telegram: bool = False,
 ) -> None:
     """Кладёт кроспост в Telegram и в Bluesky в очередь отложенной
     публикации - каждая площадка получает свою НЕЗАВИСИМУЮ случайную
@@ -526,7 +527,7 @@ def _schedule_crossposts(
 
     now = time.time()
 
-    if telegram_publisher.is_configured():
+    if telegram_publisher.is_configured() and not skip_telegram:
         delay_seconds = random.uniform(config.CROSSPOST_DELAY_MIN_MINUTES, config.CROSSPOST_DELAY_MAX_MINUTES) * 60
         due_ts = now + delay_seconds
         queue_manager.push_pending_crosspost("telegram", due_ts, {
@@ -892,7 +893,9 @@ def _maybe_crosspost(fmt: str, text: str, image_paths) -> None:
     try:
         image = image_paths[0] if image_paths else None
         tickers = re.findall(r"\$([A-Z0-9]{2,10})", text)
-        _schedule_crossposts(text, text, image, tickers[0] if tickers else None, None, None, no_teaser=True)
+        # RSI-экстремумы в Telegram уходят мгновенно (try_send_rsi_telegram): отложенный дубль не нужен
+        instant = fmt == "rsi_extreme" and config.RSI_TG_ENABLED
+        _schedule_crossposts(text, text, image, tickers[0] if tickers else None, None, None, no_teaser=True, skip_telegram=instant)
     except Exception:
         logger.exception("Не удалось поставить кросспост формата %s в очередь", fmt)
 
@@ -1696,7 +1699,7 @@ def fast_lane(seconds: float | None = None, interval: float | None = None) -> No
     deadline = time.time() + seconds
     while time.time() + interval < deadline:
         time.sleep(interval)
-        for fn in (try_publish_listing_announcement, try_publish_market_shock, try_publish_binance_breaking, try_publish_breaking_news, try_publish_volume_alert, try_publish_hot_mover, try_publish_rsi_alert, try_publish_binance_alerts, run_telegram_bot):
+        for fn in (try_publish_listing_announcement, try_publish_market_shock, try_publish_binance_breaking, try_publish_breaking_news, try_publish_volume_alert, try_publish_hot_mover, try_publish_rsi_alert, try_send_rsi_telegram, try_publish_binance_alerts, run_telegram_bot):
             try:
                 fn()
             except Exception:
@@ -2530,6 +2533,44 @@ def try_publish_rsi_alert() -> None:
     fl.append(micro_moments.followup_record({"ticker": t, "price": price}, None, now))
     queue_manager._set("mover_followups", fl[-10:])
     queue_manager.set_last_post_time("square_global")
+
+
+def try_send_rsi_telegram() -> None:
+    """Мгновенный алерт в Telegram: часовой RSI(14) на пределе у ликвидной монеты. Без слотов Square и без отложенного кросспоста."""
+    if not config.RSI_TG_ENABLED or config.SQUARE_TEMPLATE_LANG != "en" or not telegram_publisher.is_configured():
+        return
+    if queue_manager.seconds_since_last_post("rsi_tg_scan") < config.RSI_TG_SCAN_GAP_SECONDS:
+        return
+    queue_manager.set_last_post_time("rsi_tg_scan")
+    now = time.time()
+    log = {t: ts for t, ts in (queue_manager._get(rsi_telegram.KEY) or {}).items() if now - ts < 86400}
+    if len(log) >= config.RSI_TG_MAX_PER_DAY:
+        return
+    rows = market_digest.fetch_ticker_rows()
+    if not rows:
+        return
+    cands = rsi_telegram.pick_candidates(
+        rows, coin_whitelist.allowed_tickers(), log, now, min_volume=config.RSI_TG_MIN_VOLUME_USD,
+        min_move=config.RSI_TG_MIN_MOVE_PCT, cooldown_s=config.RSI_TG_COOLDOWN_HOURS * 3600,
+        sides=config.RSI_TG_SIDES, limit=config.RSI_TG_CANDIDATES)
+    for _a, t, pct, price, vol in cands:
+        bars = mover_setups.fetch_klines(t, "1h", 150)
+        d = rsi_telegram.detect(bars, config.RSI_TG_HIGH, config.RSI_TG_LOW, config.RSI_TG_SIDES) if len(bars) >= 60 else None
+        if not d:
+            continue
+        bars15 = mover_setups.fetch_klines(t, "15m", 60)
+        rsi15 = (rsi_alert.rsi_series([b[4] for b in bars15]) or [None])[-1] if len(bars15) >= 30 else None
+        text = numfmt.fix_minus(rsi_telegram.build_text(t, d, price, pct, vol, rsi15, mover_setups._px))
+        img = rsi_alert.chart(t, bars, d, Path("charts") / f"{t}_rsi_tg.png")
+        try:
+            telegram_publisher.publish_post(text, img)
+        except Exception as e:  # noqa: BLE001 - сбой Telegram не должен ломать тик
+            logger.error("RSI-алерт в Telegram не отправлен (%s): %s", t, e)
+            return
+        logger.info("RSI-алерт в Telegram: %s (RSI %.0f)", t, d["rsi"])
+        log[t] = now
+        queue_manager._set(rsi_telegram.KEY, log)
+        return   # одно сообщение за проход, следующая монета на следующем проходе (~45 с)
 
 
 def try_publish_market_shock() -> None:
@@ -3511,6 +3552,7 @@ def tick() -> None:
         try_publish_emergency_post()
         try_publish_trend_breakout()
         try_publish_rsi_alert()
+        try_send_rsi_telegram()
         try_publish_market_shock()
         try_publish_binance_breaking()
         try_publish_breaking_news()

@@ -282,6 +282,18 @@ RSI_ALERT_ENABLED = (os.environ.get("RSI_ALERT_ENABLED") or "true").strip().lowe
 RSI_ALERT_MAX_PER_DAY = int(os.environ.get("RSI_ALERT_MAX_PER_DAY") or 3)
 RSI_MIN_MOVE_PCT = float(os.environ.get("RSI_MIN_MOVE_PCT") or 3.0)     # кандидаты: |изменение за 24ч| не меньше
 RSI_SCAN_MIN_GAP_SECONDS = float(os.environ.get("RSI_SCAN_MIN_GAP_SECONDS") or 240)
+
+# Мгновенный RSI-алерт в Telegram (rsi_telegram.py): без случайной задержки кросспоста и вне слотов Square.
+RSI_TG_ENABLED = (os.environ.get("RSI_TG_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
+RSI_TG_HIGH = float(os.environ.get("RSI_TG_HIGH") or 80)               # RSI(14) на 1ч не ниже: перекупленность
+RSI_TG_LOW = float(os.environ.get("RSI_TG_LOW") or 20)                 # RSI(14) на 1ч не выше: перепроданность
+RSI_TG_SIDES = {x.strip() for x in (os.environ.get("RSI_TG_SIDES") or "high").split(",") if x.strip()}   # "high", "low" или "high,low"
+RSI_TG_MIN_MOVE_PCT = float(os.environ.get("RSI_TG_MIN_MOVE_PCT") or 3.0)        # кандидаты: |изменение за 24ч| не меньше
+RSI_TG_MIN_VOLUME_USD = float(os.environ.get("RSI_TG_MIN_VOLUME_USD") or 30_000_000)
+RSI_TG_MAX_PER_DAY = int(os.environ.get("RSI_TG_MAX_PER_DAY") or 20)
+RSI_TG_COOLDOWN_HOURS = float(os.environ.get("RSI_TG_COOLDOWN_HOURS") or 6)     # одна монета не чаще, чем раз в N часов
+RSI_TG_SCAN_GAP_SECONDS = float(os.environ.get("RSI_TG_SCAN_GAP_SECONDS") or 45)
+RSI_TG_CANDIDATES = int(os.environ.get("RSI_TG_CANDIDATES") or 15)             # сколько монет проверять свечами за один проход
 LEVEL_CHECK_ENABLED = (os.environ.get("LEVEL_CHECK_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
 LEVEL_CHECK_HOUR_UTC = int(os.environ.get("LEVEL_CHECK_HOUR_UTC") or "11")
 HOT_MOVER_SPACING_MINUTES = float(os.environ.get("HOT_MOVER_SPACING_MINUTES") or "20")
